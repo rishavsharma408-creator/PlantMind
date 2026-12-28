@@ -1,0 +1,16 @@
+.venv/
+__pycache__/
+*.py[cod]
+.env
+.env.*
+!.env.example
+# Benchmark datasets and plant data
+/data/raw/**
+/data/processed/**
+# Generated outputs and local model artifacts
+/reports/**
+/models/**
+*.gguf
+*.pt
+*.pth
+*.onnx
