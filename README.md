@@ -1,5 +1,7 @@
 # PlantMind
 
+Plant Alarm Diagnostics tool.
+
 Local industrial diagnostics development workspace. Plant data, downloaded datasets, generated reports, and model files stay outside version control.
 
 ## Development setup
