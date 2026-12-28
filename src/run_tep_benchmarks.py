@@ -183,6 +183,12 @@ def write_plot(monitor: dict, fault_id: int, metrics: dict, frame: pd.DataFrame)
 def run(fault_ids: list[int]) -> None:
     REPORTS.mkdir(parents=True, exist_ok=True)
     monitor = make_monitor()
+    np.savetxt(
+        REPORTS / "calibration_scores.csv",
+        monitor["calibration_scores"],
+        delimiter=",",
+        fmt="%.12g",
+    )
     summaries = []
     for fault_id in fault_ids:
         if fault_id not in FAULT_DESCRIPTIONS:

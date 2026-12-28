@@ -4,7 +4,7 @@ The benchmark settings are frozen in `config/experiment_settings.json`: the same
 
 The detector is fit on `d00.dat`. It evaluates the remaining 480 normal samples plus each selected fault test run. Each fault test run begins with 160 normal samples before the simulated disturbance. The checked scenarios are Faults 1, 3, 4, and 6.
 
-For a detected event, the runner takes the last 8 samples at the first persistent alarm, ranks the 52 `XMEAS`/`XMV` tags by absolute standardized shift from the normal training baseline, and sends those tag summaries to the local Ollama API at `127.0.0.1:11434`. It does not send raw plant files or connect to any plant system. Ollama's text is a hypothesis based on correlations, not a root-cause determination.
+For a detected event, the runner takes the last 8 samples at the first persistent alarm, ranks the 52 `XMEAS`/`XMV` tags by absolute standardized shift from the normal training baseline, and sends those tag summaries to the local Ollama API at `127.0.0.1:11434`. It does not send raw plant files or connect to any plant system. The screen presents two ranked cause hypotheses, their supporting tags, and two tag-specific operator checks for each cause. Percentages are subjective relative estimates normalized to 100; they are not calibrated probabilities. The checks are limited to reviewing existing tag trends and alarm history. The output is a hypothesis based on correlations, not a root-cause determination or operating instruction.
 
 Run all configured faults:
 
