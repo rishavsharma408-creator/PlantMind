@@ -37,6 +37,28 @@ def load_event(fault_id: int) -> dict:
     return json.loads(path.read_text(encoding="utf-8"))
 
 
+@st.cache_data
+def load_metrics(fault_id: int) -> dict:
+    return json.loads((REPORTS / f"fault_{fault_id:02d}_metrics.json").read_text(encoding="utf-8"))
+
+
+@st.cache_data
+def load_summary() -> pd.DataFrame:
+    return pd.read_csv(REPORTS / "multi_fault_metrics.csv")
+
+
+st.subheader("All completed fault scenarios")
+summary = load_summary()
+summary_view = pd.DataFrame({
+    "Fault": summary["fault_id"].map(lambda value: f"Fault {int(value)}"),
+    "Scenario": summary["fault_description"],
+    "First alarm after injection (samples)": summary["detection_latency_samples"],
+    "Fault samples persistently alarmed": summary["true_positive"].astype(int).astype(str) + " / " + summary["fault_rows"].astype(int).astype(str),
+    "Persistent recall": summary["recall"].map(lambda value: f"{float(value):.1%}"),
+})
+st.dataframe(summary_view, hide_index=True, width="stretch")
+st.caption("The table summarizes all four completed runs. The moving replay below shows one selected scenario at a time.")
+
 fault_id = st.selectbox(
     "Simulated fault scenario",
     FAULTS,
@@ -45,6 +67,7 @@ fault_id = st.selectbox(
 try:
     data = load_prediction(fault_id)
     event = load_event(fault_id)
+    metrics = load_metrics(fault_id)
 except FileNotFoundError:
     st.error("Benchmark outputs are missing. Run `python .\\src\\tep_isolation_forest.py` first.")
     st.stop()
@@ -55,11 +78,11 @@ if st.session_state.get("active_fault") != fault_id:
     st.session_state.playing = False
 
 controls = st.columns([1, 1, 1, 3])
-if controls[0].button("▶ Play", use_container_width=True):
+if controls[0].button("▶ Play", width="stretch"):
     st.session_state.playing = True
-if controls[1].button("⏸ Pause", use_container_width=True):
+if controls[1].button("⏸ Pause", width="stretch"):
     st.session_state.playing = False
-if controls[2].button("↺ Reset", use_container_width=True):
+if controls[2].button("↺ Reset", width="stretch"):
     st.session_state.cursor = 0
     st.session_state.playing = False
 step = controls[3].slider("Samples advanced per screen update", min_value=1, max_value=40, value=8, key="playback_step")
@@ -102,7 +125,7 @@ def live_view(frame: pd.DataFrame, event_info: dict, samples_per_tick: int) -> N
     ax.legend(loc="upper left", ncols=3)
     ax.grid(alpha=0.2)
     fig.tight_layout()
-    st.pyplot(fig, clear_figure=True, use_container_width=True)
+    st.pyplot(fig, clear_figure=True, width="stretch")
     plt.close(fig)
 
     alarm_sample = event.get("first_alarm_evaluation_sample")
@@ -114,7 +137,7 @@ def live_view(frame: pd.DataFrame, event_info: dict, samples_per_tick: int) -> N
         st.subheader("Largest shifts from the normal baseline")
         tags = event.get("top_shifted_tags", [])
         if tags:
-            st.dataframe(pd.DataFrame(tags), hide_index=True, use_container_width=True)
+            st.dataframe(pd.DataFrame(tags), hide_index=True, width="stretch")
         diagnosis = event.get("diagnosis", {})
         st.subheader(f"Local Ollama diagnostic · {diagnosis.get('model', 'qwen3:8b')}")
         if diagnosis.get("status") == "ok":
@@ -128,6 +151,13 @@ def live_view(frame: pd.DataFrame, event_info: dict, samples_per_tick: int) -> N
         st.info("Replaying normal operation. The vertical fault marker appears when the simulated fault is injected.")
 
 
+if float(metrics["recall"]) < 0.10:
+    st.warning(
+        f"With the frozen settings, persistent alarms cover only {int(metrics['true_positive'])} of "
+        f"{int(metrics['fault_rows'])} injected-fault samples ({float(metrics['recall']):.1%} recall). "
+        "This scenario produces a brief alarm, not sustained detection."
+    )
+
 live_view(data, event, int(step))
 
 with st.expander("Fixed benchmark settings"):
@@ -138,3 +168,5 @@ with st.expander("Fixed benchmark settings"):
         "fault_id": fault_id,
         "fault_description": FAULT_DESCRIPTIONS[fault_id],
     })
+
+
