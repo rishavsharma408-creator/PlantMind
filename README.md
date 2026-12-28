@@ -43,3 +43,22 @@ Start the local moving benchmark screen:
 Ollama is local at `http://127.0.0.1:11434`; the configured model is `qwen3:8b`. The event diagnostic sends the top TEP tag shifts only to that local endpoint. The screen shows two ranked cause hypotheses with subjective, uncalibrated percentages, their supporting tags, and operator checks limited to existing trends and alarm history.
 
 Never put real plant data, secrets, or generated diagnostic reports in Git.
+
+## Copper line simulator
+
+The local simulator is a separate project track from the frozen TEP benchmark.
+It models a primary crusher, three parallel concentrator lines, a furnace and
+off-gas filter train, and an electrorefining tankhouse. The first version is a
+representative software simulation with operator-injected faults; its process
+values are not site operating instructions.
+
+Start the simulator:
+
+```powershell
+.\.venv\Scripts\python.exe -m streamlit run .\src\copper_sim_app.py --server.address 127.0.0.1
+```
+
+The simulator emits telemetry and native-style alarms separately from injected
+fault ground truth. It has no diagnostic-controller or equipment-command
+interface. See [the copper simulator design](docs/copper-simulation-design.md)
+for the process layout, initial fault library, and data-moat boundary.
