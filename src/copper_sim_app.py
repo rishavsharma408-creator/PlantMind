@@ -6,6 +6,7 @@ import json
 import pandas as pd
 import streamlit as st
 
+from copper_analyzer import analyze_run, fit_normal_monitor
 from copper_simulator import CopperLineSimulator, FAULTS, TAG_UNITS
 
 
@@ -20,7 +21,17 @@ if "copper_sim" not in st.session_state:
     st.session_state.copper_sim = CopperLineSimulator(seed=17)
 if "copper_sim_running" not in st.session_state:
     st.session_state.copper_sim_running = False
+if "copper_analysis" not in st.session_state:
+    st.session_state.copper_analysis = None
 sim: CopperLineSimulator = st.session_state.copper_sim
+
+
+@st.cache_resource(show_spinner="Building a normal-only copper process baseline...")
+def normal_only_monitor() -> dict:
+    baseline = CopperLineSimulator(seed=701)
+    for _ in range(599):
+        baseline.step()
+    return fit_normal_monitor(baseline.telemetry_rows)
 
 with st.sidebar:
     st.subheader("Simulation controls")
@@ -34,6 +45,7 @@ with st.sidebar:
     if st.button("Reset simulation", use_container_width=True):
         st.session_state.copper_sim = CopperLineSimulator(seed=17)
         st.session_state.copper_sim_running = False
+        st.session_state.copper_analysis = None
         st.rerun()
 
     st.divider()
@@ -174,12 +186,87 @@ def live_view() -> None:
     )
     truth_json = json.dumps(current_sim.truth_rows, indent=2)
     export_cols[2].download_button(
-        "Evaluation truth · separate JSON",
+        "Evaluation truth · simulator operator only",
         data=truth_json.encode("utf-8"),
         file_name="copper_scenario_truth.json",
         mime="application/json",
         use_container_width=True,
     )
+
+    st.markdown("### Read-only analyzer · local Qwen")
+    st.caption(
+        "The analyzer receives telemetry and native alarms only. It does not receive the injected fault ID, "
+        "and it has no equipment-command path. The detector is calibrated on a separate normal-only simulation; "
+        "Qwen is zero-shot and not fine-tuned."
+    )
+    blind_qwen = st.checkbox(
+        "Blind Qwen test · omit candidate fault catalog and alarm records",
+        value=True,
+        key="copper_blind_qwen",
+    )
+    st.caption(
+        "Uncheck for closed-set operator assistance. Candidate names and native alarm codes can reveal the fault label, "
+        "so that mode is not evidence of independent fault generalization."
+    )
+    if st.button("Analyze current telemetry with Qwen", type="primary", key="run_copper_analysis"):
+        monitor = normal_only_monitor()
+        with st.spinner("Scoring the read-only stream and asking local Qwen..."):
+            st.session_state.copper_analysis = analyze_run(
+                monitor,
+                current_sim.telemetry_rows,
+                current_sim.alarm_rows,
+                call_qwen=True,
+                include_catalog=not blind_qwen,
+                include_alarms=not blind_qwen,
+                require_alarm=True,
+            )
+    analysis = st.session_state.get("copper_analysis")
+    if analysis:
+        detector = analysis["evidence"]["detector"]
+        status = "ALARM" if detector["alarm"] else "No persistent alarm"
+        result_cols = st.columns(3)
+        result_cols[0].metric("Detector", status)
+        result_cols[1].metric(
+            "Max tag z / p99 threshold",
+            f"{detector['latest_score']:.2f} / {detector['tag_shift_threshold']:.2f}",
+        )
+        result_cols[2].metric("Persistence votes", f"{detector['latest_votes']} / 8")
+        st.caption(
+            f"Alarm rule: {detector['persistence_rule']} exceedances from Isolation Forest or calibrated per-tag shifts. "
+            f"Isolation Forest alarm: {'yes' if detector['if_alarm'] else 'no'}; "
+            f"tag-shift alarm: {'yes' if detector['tag_shift_alarm'] else 'no'}."
+        )
+        if not detector["alarm"]:
+            st.info("Qwen was skipped because the anomaly detector has not met its 5-of-8 alarm rule yet.")
+        st.caption(
+            "Qwen input mode: " + (
+                "blind telemetry only; no candidate labels or native alarms"
+                if blind_qwen else "candidate catalog and native alarms included"
+            )
+        )
+        diagnosis = analysis.get("diagnosis") or {}
+        if diagnosis.get("status") == "ok":
+            for index, cause in enumerate(diagnosis["result"].get("likely_causes", []), start=1):
+                st.markdown(
+                    f"**{index}. {cause['cause']} — {cause['probability_percent']}% relative estimate · "
+                    f"{cause['confidence'].capitalize()} confidence · {cause['fault_id']}**"
+                )
+                st.write(cause.get("reason", ""))
+                st.caption(
+                    "Supporting tags: " + ", ".join(cause.get("supporting_tags", [])) +
+                    " · Alarm codes: " + ", ".join(cause.get("supporting_alarm_codes", []))
+                )
+                st.markdown("**Operator checks**")
+                for check in cause.get("operator_checks", []):
+                    st.markdown(f"- {check}")
+            st.info(diagnosis["result"].get("limits", "These are unverified hypotheses."))
+        elif diagnosis and diagnosis.get("status") == "skipped":
+            st.info(diagnosis.get("text", "Qwen was not called because no persistent alarm is active."))
+        elif diagnosis:
+            st.error(diagnosis.get("text", "Local Qwen diagnosis is unavailable."))
+        if diagnosis.get("prompt"):
+            with st.expander("Exact prompt sent to local Qwen"):
+                st.code(diagnosis["prompt"], language="text")
 
 
 live_view()

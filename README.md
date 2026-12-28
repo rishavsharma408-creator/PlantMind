@@ -62,3 +62,30 @@ The simulator emits telemetry and native-style alarms separately from injected
 fault ground truth. It has no diagnostic-controller or equipment-command
 interface. See [the copper simulator design](docs/copper-simulation-design.md)
 for the process layout, initial fault library, and data-moat boundary.
+
+The read-only analyzer is part of the simulator screen. To run the zero-shot
+Qwen comparison over all configured fault injections:
+
+```powershell
+.\.venv\Scripts\python.exe .\src\run_copper_fault_trials.py
+```
+
+This fits the Isolation Forest and per-tag shift baseline on normal-only simulated data. Qwen is not
+fine-tuned; the default comparison is closed-set with a candidate catalog and
+native alarms. For a stricter open-world check, omit both:
+
+```powershell
+.\.venv\Scripts\python.exe .\src\run_copper_fault_trials.py --open-world
+```
+
+Run the same blinded prompt on normal-only windows to inspect forced guesses:
+
+```powershell
+.\.venv\Scripts\python.exe .\src\run_copper_fault_trials.py --normal-control
+```
+
+Trial reports are written under ignored `reports/`. The live screen defaults
+to the blinded mode. The closed-set mode can match semantic alarm codes and
+candidate names directly, so its accuracy must not be presented as proof that
+Qwen independently learned fault signatures. The normal-control run shows
+how the forced two-hypothesis prompt behaves without an anomaly alarm.

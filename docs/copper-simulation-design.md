@@ -107,11 +107,18 @@ connectors, control writes, and external data transmission are out of scope.
 
 ## Initial evaluation
 
-Later controller work can use the separated ground truth to measure per-fault
-coverage, false alarms, detection delay, top-k fault identification, and
-whether the suggested checks refer to observed signals. The simulator itself
-should first be reviewed for plausible process coupling, units, baseline
-variation, and fault propagation.
+The read-only analyzer fits an Isolation Forest and a p99 score threshold on a
+separate normal-only simulation. It also calibrates a per-sample maximum
+absolute tag z shift at p99; either channel can contribute an exceedance to the
+same 5-of-8 persistence rule used in the first TEP experiment. Qwen receives only the top tag shifts and
+native alarm records and selects from a candidate fault catalog; its weights
+are not fine-tuned. The batch runner keeps injected-fault truth outside the
+analyzer and compares it only after inference. Reports include detection,
+latency, top-1 and top-2 diagnosis results, prompts, and evidence.
+
+The simulator itself should still be reviewed for plausible process coupling,
+units, baseline variation, and fault propagation. These results describe only
+this synthetic model and do not validate diagnosis on an operating plant.
 
 ## Process-route note
 
