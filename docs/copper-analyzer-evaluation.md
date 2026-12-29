@@ -38,3 +38,15 @@ language knowledge and the evidence supplied in each prompt. The closed-set
 blinded run is more informative, but tag names still describe the process and
 the simulator is intentionally simple. These are early synthetic software
 checks, not validation for an operating copper plant.
+
+## Live analyzer input
+
+The live simulator screen now sends Qwen only a chronological window of up to
+24 samples for every monitored process tag, together with an equipment/tag map.
+Equipment IDs include `CB-1` for the crusher transfer belt. Operator-reviewed
+notes can be added through the local interview. The live prompt excludes
+candidate fault labels, native alarm records, detector scores, and
+injected-fault truth. It still asks Qwen for two relative hypotheses, so those
+percentages are not calibrated probabilities. The closed-set and blinded
+results above describe the earlier batch evaluation prompt; they are not a
+score for this newer all-tag time-series prompt.

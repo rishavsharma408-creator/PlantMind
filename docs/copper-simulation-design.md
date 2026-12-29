@@ -110,11 +110,16 @@ connectors, control writes, and external data transmission are out of scope.
 The read-only analyzer fits an Isolation Forest and a p99 score threshold on a
 separate normal-only simulation. It also calibrates a per-sample maximum
 absolute tag z shift at p99; either channel can contribute an exceedance to the
-same 5-of-8 persistence rule used in the first TEP experiment. Qwen receives only the top tag shifts and
-native alarm records and selects from a candidate fault catalog; its weights
-are not fine-tuned. The batch runner keeps injected-fault truth outside the
-analyzer and compares it only after inference. Reports include detection,
-latency, top-1 and top-2 diagnosis results, prompts, and evidence.
+same 5-of-8 persistence rule used in the first TEP experiment. The live screen
+logs every simulated tag and saves a local per-session CSV under ignored
+`reports/copper_sessions/`. Qwen receives a rolling window of up to 24 samples
+for every monitored tag, with operator equipment IDs and descriptions such as
+`CB-1` for the crusher transfer belt. A local operator interview can add
+reviewed plant notes to the prompt. The live prompt contains no candidate fault
+catalog, native alarm records, detector scores, or injected-fault truth.
+The batch runner keeps injected-fault truth outside the analyzer and compares
+it only after inference. Reports include detection, latency, diagnosis,
+prompts, and evidence.
 
 The simulator itself should still be reviewed for plausible process coupling,
 units, baseline variation, and fault propagation. These results describe only

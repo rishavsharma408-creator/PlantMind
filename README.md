@@ -63,6 +63,25 @@ fault ground truth. It has no diagnostic-controller or equipment-command
 interface. See [the copper simulator design](docs/copper-simulation-design.md)
 for the process layout, initial fault library, and data-moat boundary.
 
+Use **Start plant** and **Stop plant** in the sidebar to control minute-by-minute
+simulation. Inject one of the listed faults, choose a concentrator line when
+needed, and clear the fault when finished. The app previews recent operating
+records and saves a complete all-tag CSV locally under
+`reports/copper_sessions/`; reset starts a new log.
+
+When a persistent anomaly is active, click **Analyze current telemetry with
+Qwen**. Its prompt contains up to 24 chronological samples for every monitored
+tag plus an equipment/tag map (for example, `CB-1` is the crusher transfer
+belt) and operator-reviewed notes saved through the local interview. It does
+not receive fault IDs, candidate fault labels, alarm records, or detector
+scores. The probabilities are relative estimates, not calibrated plant
+probabilities.
+
+The **Teach PlantMind about this plant** interview asks one local Qwen question
+at a time about a selected equipment item or tag. Operator answers are saved
+locally and can be included in later diagnosis prompts. This builds a plant
+profile; it does not silently modify Qwen's model weights.
+
 The read-only analyzer is part of the simulator screen. To run the zero-shot
 Qwen comparison over all configured fault injections:
 
@@ -84,8 +103,13 @@ Run the same blinded prompt on normal-only windows to inspect forced guesses:
 .\.venv\Scripts\python.exe .\src\run_copper_fault_trials.py --normal-control
 ```
 
-Trial reports are written under ignored `reports/`. The live screen defaults
-to the blinded mode. The closed-set mode can match semantic alarm codes and
-candidate names directly, so its accuracy must not be presented as proof that
-Qwen independently learned fault signatures. The normal-control run shows
-how the forced two-hypothesis prompt behaves without an anomaly alarm.
+Trial reports are written under ignored `reports/`. The batch runner retains a
+closed-set evaluation option for comparison; candidate names and semantic
+alarm codes can reveal a label directly, so its accuracy is not evidence that
+Qwen independently learned fault signatures. The live screen uses the stricter
+all-tag time-series prompt plus any saved operator-reviewed plant notes. The
+normal-control run shows how a forced two-hypothesis prompt behaves without an
+anomaly alarm.
+
+For the proposed local adapter training workflow and the future read-only PI
+Historian data path, see [the Qwen diagnosis training plan](docs/qwen-diagnosis-training-plan.md).
